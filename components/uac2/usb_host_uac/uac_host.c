@@ -1012,12 +1012,8 @@ static esp_err_t uac_host_interface_add(uac_device_t *uac_device, uint8_t iface_
         // Parse each descriptor following the alternate interface descriptor
         int cs_offset = iface_alt_offset;
         cs_desc = GET_NEXT_DESC(iface_alt_desc, total_length, cs_offset);
-        bool parse_continue = true;
-        while (cs_desc != NULL && parse_continue) {
-            if (is_uac2 && cs_desc->bDescriptorType == USB_B_DESCRIPTOR_TYPE_INTERFACE) {
-                // UAC 2.0 has no descriptor that ends an alternate setting, so stop at the next one
-                break;
-            }
+        bool saw_uac1_ep_general = false;
+        while (cs_desc != NULL && cs_desc->bDescriptorType != USB_B_DESCRIPTOR_TYPE_INTERFACE) {
             switch (cs_desc->bDescriptorType) {
             case UAC_CS_INTERFACE: {
                 const uac_desc_header_t *uac_desc = (const uac_desc_header_t *)cs_desc;
@@ -1128,18 +1124,21 @@ static esp_err_t uac_host_interface_add(uac_device_t *uac_device, uint8_t iface_
                 break;
             }
             case UAC_CS_ENDPOINT: {
-                // we has got enough information to fill the uac_iface_alt_t, so we can break
                 const uac_as_cs_ep_desc_t *cs_ep_desc = (const uac_as_cs_ep_desc_t *)cs_desc;
                 // UAC 2.0 sets the rate on the clock source instead, and a feedback endpoint may still follow
                 if (!is_uac2 && cs_ep_desc->bDescriptorSubtype == UAC_EP_GENERAL) {
                     iface_alt->freq_ctrl_supported = cs_ep_desc->bmAttributes & UAC_SAMPLING_FREQ_CONTROL;
-                    parse_continue = false;
+                    saw_uac1_ep_general = true;
                     ESP_LOGD(TAG, "UAC EP General, Attributes 0x%02X", cs_ep_desc->bmAttributes);
                     ESP_LOGD(TAG, "UAC EP Frequency Control %d", iface_alt->freq_ctrl_supported);
                 }
                 break;
             }
             default:
+                break;
+            }
+            // The Beosound A1 puts the class-specific descriptor before the standard endpoint.
+            if (saw_uac1_ep_general && iface_alt->ep_addr != 0) {
                 break;
             }
             cs_desc = GET_NEXT_DESC(cs_desc, total_length, cs_offset);

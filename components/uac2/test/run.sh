@@ -87,6 +87,9 @@ for rate in 44100 48000; do
 done
 expect /tmp/uac1_new_44100.txt "sizes: 120000 packets in 40000 transfers, 21168000 bytes" "176 bytes: 108000" "180 bytes: 12000"
 expect /tmp/uac1_new_48000.txt "sizes: 120000 packets in 40000 transfers, 23040000 bytes"
+# The Beosound A1 lists the class-specific descriptor before the standard endpoint.
+capture /tmp/a1_sizes.txt /tmp/stream_new descriptors/0cd4_102e.bin full 48000 16 2 sizes
+expect /tmp/a1_sizes.txt "start result: OK" "192 bytes: 120000"
 capture /tmp/ca7_sizes.txt /tmp/stream_new descriptors/0bda_4f25.bin high 44100 16 2 sizes
 expect /tmp/ca7_sizes.txt "sizes: 120000 packets in 5000 transfers, 2646000 bytes" "20 bytes: 58500" "24 bytes: 61500"
 echo "ok: CA7 High-Speed 44100 sizes"
